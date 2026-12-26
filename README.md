@@ -47,4 +47,4 @@ The exported irc function runs under TAF runApp. This standalone application all
 
 ## Verification
 
-npm test starts disposable IRC fixtures on loopback and runs the TAF terminal in memory. It checks registration, PING, two networks with identical channel names, public and private routing, nickname changes, PART, disconnect, malformed input, keyboard and mouse. CI runs the same suite on Windows and Linux.
+npm test requires the OpenSSL CLI for a temporary untrusted certificate check. It starts disposable IRC fixtures on loopback and runs the TAF terminal in memory. It checks registration, PING, two networks with identical channel names, public and private routing, nickname changes, PART, disconnect, malformed input, keyboard and mouse. CI runs the same suite on Windows and Linux.

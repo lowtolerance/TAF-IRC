@@ -98,3 +98,27 @@ for(const mouse of [false,true])test(mouse?'SGR mouse roster and chat switching'
     await run
   }finally{session.close();await run.catch(()=>{})}
 })
+
+test('default TLS refuses an untrusted server before sending registration',async t=>{
+  const {execFileSync}=await import('node:child_process')
+  const {mkdtempSync,readFileSync,rmSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const tls=await import('node:tls')
+  const dir=mkdtempSync(join(tmpdir(),'taf-irc-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1',
+    '-subj','/CN=localhost','-keyout','key.pem','-out','cert.pem'],{cwd:dir,stdio:'ignore'})
+  let registered=false
+  const server=tls.createServer({
+    key:readFileSync(join(dir,'key.pem')),cert:readFileSync(join(dir,'cert.pem'))
+  },sock=>sock.on('data',()=>{registered=true}))
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const c=new Chat()
+  t.after(()=>{c.close();server.close()})
+  c.submit('/connect 127.0.0.1 sam '+server.address().port)
+  await until(()=>c.active.lines.some(l=>l.includes('Disconnected')))
+  assert.ok(c.active.lines.some(l=>/certificate/i.test(l)))
+  assert.equal(registered,false)
+})
