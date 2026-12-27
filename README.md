@@ -48,3 +48,14 @@ The exported irc function runs under TAF runApp. This standalone application all
 ## Verification
 
 npm test requires the OpenSSL CLI for a temporary untrusted certificate check. It starts disposable IRC fixtures on loopback and runs the TAF terminal in memory. It checks registration, PING, two networks with identical channel names, public and private routing, nickname changes, PART, disconnect, malformed input, keyboard and mouse. CI runs the same suite on Windows and Linux.
+
+
+## TAF 1.6 client support
+
+Use `npm start -- --detect` at an interactive terminal to negotiate capabilities once.
+Startup stays passive by default. Choose `--ansi` instead for keyboard-only CP437
+or add `--keyboard-only` to disable pointer input. Add `--client-report` for a
+redacted JSON report on stderr after exit. Use a literal `--` before filenames
+matching options. Audio, file access and network permissions remain independent.
+The vendored runtime source is pinned in `vendor/TAF-REVISION`. Embedded hosts
+own their connection and should supply the scoped TAF app view directly.

@@ -3,7 +3,7 @@ import {Chat,channel} from './client.js'
 const actions=['F1 Help','F2 Connect','F3 Join','F4 Message','F5 Close','F10 Quit']
 const safe=s=>s.replace(/[^ -~]/gu,'?')
 export async function irc(ui){
-  const chat=new Chat(),p=ui.openPointer?.()
+  const chat=new Chat(),p=ui.capabilities?.pointer===false?null:ui.openPointer?.()
   let error='',revision=0,layout='',rosterTop=0,previous
   try{
     while(true){
@@ -51,7 +51,8 @@ export async function irc(ui){
       const next=[w,h,i,start,rosterTop,...tabs.map(x=>x.name),...names].join('\0')
       if(layout!==next){layout=next;revision++}
       if(p)p.flush(revision);else ui.flush()
-      const e=p?await p.read(125):{key:await ui.key(125)}
+      const refresh=Math.max(125,Math.ceil(1000/Math.max(2,ui.capabilities?.maxFPS ?? 8)))
+      const e=p?await p.read(refresh):{key:await ui.key(refresh)}
       if(!e||(!e.key&&!e.action))continue
       let k=e.key?.name
       if(k==='f10')return
