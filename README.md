@@ -27,6 +27,8 @@ Repeat /connect from any tab to add another network. The number beside each conv
 | Action | Keyboard or command | Mouse |
 | --- | --- | --- |
 | Switch conversation | Tab or Shift-Tab | Click a chat |
+| Next unread conversation | F6 or /next | Click Unread |
+| Find in this chat | F7 or /find text | Click Find |
 | Open private conversation | /query nick or /msg nick message | Click a channel member |
 | Scroll messages | PgUp, PgDn, End | Wheel over chat |
 | Browse people | /names refreshes the roster | Wheel over people |
@@ -38,6 +40,16 @@ Repeat /connect from any tab to add another network. The number beside each conv
 | Quit all networks | /quit or F10 | Click Quit |
 
 Use /nick newname to change nickname, /me for an action and // for a literal leading slash. Each chat has its own draft and a 300-line in-memory history. Limit of eight servers and 100 total tabs. No transcripts or credentials are saved.
+
+**Catching up.** F6 checks private messages and whole-nickname mentions
+marked `!` first, then other unread chats marked `+`. It cycles across
+networks and leaves the current draft where it is.
+
+**Find.** Press F7 even in the middle of a draft. Type up to 128 printable
+ASCII characters to search retained messages locally, newest first. Search
+ignores case and includes words split across display rows. Enter or Up goes
+to an older matching message, Down goes newer, and the wheel works too.
+Esc or F7 restores the draft and reading position. No search text goes to IRC.
 
 ## Connection policy
 

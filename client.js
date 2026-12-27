@@ -3,6 +3,8 @@ import tls from 'node:tls'
 
 const fold=s=>s.toLowerCase().replace(/[[\]\\^]/g,c=>'{}|~'['[]\\^'.indexOf(c)])
 const same=(a,b)=>fold(a)===fold(b)
+// Match a whole IRC nickname, including the RFC1459 bracket equivalents.
+const mentioned=(text,user)=>clean(text).split(/[^a-zA-Z0-9_\\[\]{}^|~\x60-]+/).some(word=>same(word,user))
 export const channel=s=>/^[#&][^ ,:\x00-\x1f]+$/.test(s)
 export const nick=s=>/^[a-zA-Z_\\[\]{}^|~\x60][a-zA-Z0-9_\\[\]{}^|~\x60-]{0,30}$/.test(s)
 export const clean=s=>s.replace(/\x03\d{0,2}(,\d{1,2})?/g,'').replace(/[\x00-\x1f\x7f-\x9f]/g,'')
@@ -24,28 +26,40 @@ export class Chat {
       '/close removes a conversation or disconnects a server.',
       '/quit exits all servers. Type // to send a leading slash.',
       'Tab cycles chats. Click a name in the roster to message.',
-      'PgUp/PgDn scroll. Each chat keeps its own draft.'
+      'PgUp/PgDn scroll. Each chat keeps its own draft.',
+      'F6 or /next opens unread chats, private messages and mentions first.',
+      'F7 or /find text searches this chat. Up/Down browse. Esc restores the draft.'
     ])this.log(this.active,line)
   }
   tab(server,name){
     let t=this.tabs.find(t=>t.server===server&&same(t.name,name))
     if(!t){
       requireValue(this.tabs.length<100,'Close some conversations first')
-      t={server,name,serial:0,lines:[],members:new Map(),draft:'',cursor:0,scroll:0,unread:0,topic:''}
+      t={server,name,serial:0,lines:[],members:new Map(),draft:'',cursor:0,scroll:0,unread:0,mentions:0,topic:''}
       this.tabs.push(t)
     }
     return t
   }
   select(t){
     this.active=t
-    t.unread=0
+    t.unread=t.mentions=0
   }
-  log(t,line){
+  nextUnread(){
+    const i=this.tabs.indexOf(this.active)
+    const rest=[...this.tabs.slice(i+1),...this.tabs.slice(0,i)]
+    const next=rest.find(t=>t.mentions)||rest.find(t=>t.unread)
+    requireValue(next,'No unread conversations')
+    this.select(next)
+  }
+  log(t,line,attention=false){
     if(!this.tabs.includes(t))return
     t.serial++
     t.lines.push(new Date().toTimeString().slice(0,5)+' '+clean(line).slice(0,1024))
     if(t.lines.length>300)t.lines.shift()
-    if(t!==this.active)t.unread++
+    if(t!==this.active){
+      t.unread++
+      if(attention)t.mentions++
+    }
   }
   connect(host,user,port='6697',mode){
     requireValue(host&&/^[\w.:-]+$/.test(host)&&user&&nick(user)&&/^\d+$/.test(port)&&+port>0&&+port<=65535&&(!mode||mode==='plain'),'/connect host nick [port] [plain]')
@@ -87,6 +101,8 @@ export class Chat {
     s.socket.write(line+'\r\n')
   }
   receive(s,line){
+    // A server may still send queued lines while its QUIT drains.
+    if(!this.tabs.includes(s.status))return
     const m=/^(?:@\S+ )?(?::(\S+) +)?(\w+)(?: +(.*))?$/.exec(line)
     if(!m)return
     const [,prefix='',cmd,rest='']=m
@@ -95,6 +111,7 @@ export class Chat {
     const [to,arg]=parts,last=parts.at(-1)||''
     if(cmd==='PING')return this.send(s,'PONG :'+last)
     if(cmd==='001'){
+      if(!to)return
       s.ready=true
       s.socket.setTimeout(300000)
       s.user=to
@@ -103,7 +120,7 @@ export class Chat {
       const dest=same(to,s.user)?from:to
       if(!channel(dest)&&!nick(dest))return
       const body=last.startsWith('\x01ACTION ')?'* '+from+' '+last.slice(8):'<'+from+'> '+last
-      return this.log(this.tab(s,dest),body)
+      return this.log(this.tab(s,dest),body,same(to,s.user)||mentioned(last,s.user))
     }
     if(cmd==='353'&&channel(parts[2])){
       const t=this.tab(s,parts[2])
@@ -114,6 +131,7 @@ export class Chat {
       return
     }
     if(cmd==='NICK'||cmd==='QUIT'){
+      if(!from||cmd==='NICK'&&!last)return
       if(cmd==='NICK'&&same(from,s.user))s.user=last
       for(const t of this.tabs.filter(t=>t.server===s)){
         const member=t.members.delete(fold(from))
@@ -126,12 +144,16 @@ export class Chat {
       return
     }
     if(cmd==='332'||cmd==='TOPIC'){
-      const t=this.tab(s,cmd==='332'?arg:to)
+      const target=cmd==='332'?arg:to
+      if(!channel(target))return
+      const t=this.tab(s,target)
       t.topic=clean(last)
       return this.log(t,'Topic: '+last)
     }
     if(['JOIN','PART','KICK'].includes(cmd)&&channel(to)){
-      const t=this.tab(s,to),who=cmd==='KICK'?arg:from
+      const who=cmd==='KICK'?arg:from
+      if(!who)return
+      const t=this.tab(s,to)
       if(cmd==='JOIN'){
         if(t.members.size<4096)t.members.set(fold(who),who)
         if(same(who,s.user)){t.joined=true;if(this.active===s.status&&!this.active.draft)this.select(t)}
@@ -166,6 +188,7 @@ export class Chat {
     if(op==='/connect')return this.connect(...args)
     if(op==='/help')return this.help()
     if(op==='/quit')return true
+    if(op==='/next')return this.nextUnread()
     requireValue(s,'Select a server or type /help')
     if(op==='/close'||op==='/part'){
       if(op==='/part')requireValue(channel(t.name),'Select a channel')
