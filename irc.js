@@ -1,9 +1,10 @@
-import {wrapLine} from './wrap.js'
+import {createScrollback} from './scrollback.js'
 import {Chat,channel} from './client.js'
 
 const actions=['F1 Help','F2 Connect','F3 Join','F4 Message','F5 Close','F10 Quit']
 const safe=s=>s.replace(/[^ -~]/gu,'?')
 export async function irc(ui){
+  const scrollback=createScrollback()
   const chat=new Chat(),p=ui.capabilities?.pointer===false?null:ui.openPointer?.()
   let error='',revision=0,layout='',rosterTop=0,previous
   try{
@@ -35,10 +36,8 @@ export async function irc(ui){
           if(right)put(w-right,y+2,' '+(names[rosterTop+y]||''),right,11,1)
         }
         const encoding=ui.capabilities?.encoding
-        const lines=t.lines.flatMap(line=>wrapLine(line,width,encoding))
-        t.scroll=Math.max(0,Math.min(t.scroll,lines.length-height))
-        const end=lines.length-t.scroll
-        lines.slice(Math.max(0,end-height),end).forEach((l,y)=>b.put(left+1,y+2,l,{fg:l.includes(' <')?15:7}))
+        const lines=scrollback(t,width,height,encoding)
+        lines.forEach((l,y)=>b.put(left+1,y+2,l,{fg:l.includes(' <')?15:7}))
         put(0,h-3,' '+(error||(t.scroll?'Scrollback +'+t.scroll+'   End returns to live':'Tab next   Shift-Tab previous   PgUp/PgDn history   Enter send')),w,error?14:11)
         const off=Math.max(0,t.cursor-w+5)
         put(0,h-2,' > '+t.draft.slice(off),w,15,4)
