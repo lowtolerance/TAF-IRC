@@ -31,7 +31,7 @@ export class Chat {
     let t=this.tabs.find(t=>t.server===server&&same(t.name,name))
     if(!t){
       requireValue(this.tabs.length<100,'Close some conversations first')
-      t={server,name,lines:[],members:new Map(),draft:'',cursor:0,scroll:0,unread:0,topic:''}
+      t={server,name,serial:0,lines:[],members:new Map(),draft:'',cursor:0,scroll:0,unread:0,topic:''}
       this.tabs.push(t)
     }
     return t
@@ -42,6 +42,7 @@ export class Chat {
   }
   log(t,line){
     if(!this.tabs.includes(t))return
+    t.serial++
     t.lines.push(new Date().toTimeString().slice(0,5)+' '+clean(line).slice(0,1024))
     if(t.lines.length>300)t.lines.shift()
     if(t!==this.active)t.unread++

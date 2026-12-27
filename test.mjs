@@ -123,3 +123,21 @@ test('default TLS refuses an untrusted server before sending registration',async
   assert.ok(c.active.lines.some(l=>/certificate/i.test(l)))
   assert.equal(registered,false)
 })
+
+import {createScrollback} from './scrollback.js'
+test('scrollback keeps a logical position through new lines, reflow and eviction',()=>{
+  const show=createScrollback(),tab={serial:5,lines:['one','two','界'.repeat(30),'four','five'],scroll:0}
+  assert.deepEqual(show(tab,40,2),['four','five'])
+  tab.scroll=2
+  assert.equal(show(tab,40,2)[0],'界'.repeat(20))
+  tab.serial++
+  tab.lines.push('six')
+  assert.deepEqual(show(tab,60,2,'cp437'),['?'.repeat(30),'four'])
+  assert.equal(tab.scroll,2)
+  const other={serial:1,lines:['e\u0301\x1b\u202e'],scroll:0}
+  assert.deepEqual(show(other,38,2,'cp437'),['é??'])
+  tab.lines.splice(0,3)
+  assert.deepEqual(show(tab,60,2),['four','five'])
+  tab.scroll=0
+  assert.deepEqual(show(tab,60,2),['five','six'])
+})
