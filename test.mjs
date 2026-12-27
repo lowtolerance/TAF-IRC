@@ -123,3 +123,11 @@ test('default TLS refuses an untrusted server before sending registration',async
   assert.ok(c.active.lines.some(l=>/certificate/i.test(l)))
   assert.equal(registered,false)
 })
+
+import {wrapLine} from './wrap.js'
+test('wrap by display cells, preserving the source and classic substitutions',()=>{
+  assert.deepEqual(wrapLine('az界x',3),['az','界x'])
+  assert.deepEqual(wrapLine('az界x',3,'cp437'),['az?','x'])
+  assert.deepEqual(wrapLine('e\u0301B',1,'cp437'),['é','B'])
+  assert.deepEqual(wrapLine('\x1b\u202e',8),['??'])
+})

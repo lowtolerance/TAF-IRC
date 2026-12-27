@@ -1,3 +1,4 @@
+import {wrapLine} from './wrap.js'
 import {Chat,channel} from './client.js'
 
 const actions=['F1 Help','F2 Connect','F3 Join','F4 Message','F5 Close','F10 Quit']
@@ -33,14 +34,11 @@ export async function irc(ui){
           put(0,y+2,label,left,item===t?0:item?.unread?14:15,item===t?11:1)
           if(right)put(w-right,y+2,' '+(names[rosterTop+y]||''),right,11,1)
         }
-        const lines=[]
-        for(const line of t.lines){
-          const str=safe(line)
-          for(let n=0;n<str.length;n+=width)lines.push(str.slice(n,n+width))
-        }
+        const encoding=ui.capabilities?.encoding
+        const lines=t.lines.flatMap(line=>wrapLine(line,width,encoding))
         t.scroll=Math.max(0,Math.min(t.scroll,lines.length-height))
         const end=lines.length-t.scroll
-        lines.slice(Math.max(0,end-height),end).forEach((l,y)=>put(left+1,y+2,l,width,l.includes(' <')?15:7))
+        lines.slice(Math.max(0,end-height),end).forEach((l,y)=>b.put(left+1,y+2,l,{fg:l.includes(' <')?15:7}))
         put(0,h-3,' '+(error||(t.scroll?'Scrollback +'+t.scroll+'   End returns to live':'Tab next   Shift-Tab previous   PgUp/PgDn history   Enter send')),w,error?14:11)
         const off=Math.max(0,t.cursor-w+5)
         put(0,h-2,' > '+t.draft.slice(off),w,15,4)
@@ -51,7 +49,7 @@ export async function irc(ui){
       const next=[w,h,i,start,rosterTop,...tabs.map(x=>x.name),...names].join('\0')
       if(layout!==next){layout=next;revision++}
       if(p)p.flush(revision);else ui.flush()
-      const refresh=Math.max(125,Math.ceil(1000/Math.max(2,ui.capabilities?.maxFPS ?? 8)))
+      const refresh=Math.max(125,Math.ceil(1000/Math.max(1,ui.capabilities?.maxFPS ?? 8)))
       const e=p?await p.read(refresh):{key:await ui.key(refresh)}
       if(!e||(!e.key&&!e.action))continue
       let k=e.key?.name
