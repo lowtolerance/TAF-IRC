@@ -133,7 +133,8 @@ export async function irc(ui){
             search=new MessageSearch(t)
             search.query=(find[1]||'').slice(0,128)
           }else if(chat.submit(t.draft.trim())===true)return
-          t.draft='';t.cursor=t.scroll=0
+          t.draft='';t.cursor=0
+          if(!find)t.scroll=0
         }
       }catch(err){error=err.message}
     }

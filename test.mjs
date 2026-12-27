@@ -142,6 +142,27 @@ test('scrollback keeps a logical position through new lines, reflow and eviction
   assert.deepEqual(show(tab,60,2),['five','six'])
 })
 
+test('/find restores the CP437 scrollback position after Esc',{timeout:15000},async()=>{
+  const wire=new MemoryTransport({caps:makeCaps('ansi'),capacity:512})
+  const session=new TerminalSession(wire)
+  const run=runApp(session,irc)
+  const type=text=>wire.send(Buffer.from(text))
+  const see=str=>until(()=>session.screen.ch.join('').includes(str))
+  try{
+    wire.resize(60,12)
+    type('\x1b[5~')
+    await see('Scrollback +')
+    const snapshot=session.screen.ch.join('')
+    type('/find TLS\r')
+    await see('Match 1/')
+    type('\x1b')
+    await see('Scrollback +')
+    assert.equal(session.screen.ch.join(''),snapshot)
+    type('/quit\r')
+    await run
+  }finally{session.close();await run.catch(()=>{})}
+})
+
 test('next unread favors private messages and exact RFC1459 mentions; closed networks stay closed',()=>{
   const chat=new Chat(),a={user:'[Sam]'},b={user:'bob'}
   a.status=chat.tab(a,'first')
