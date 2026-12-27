@@ -124,7 +124,7 @@ test('default TLS refuses an untrusted server before sending registration',async
   assert.equal(registered,false)
 })
 
-import {createScrollback} from './scrollback.js'
+import {createScrollback,MessageSearch} from './scrollback.js'
 test('scrollback keeps a logical position through new lines, reflow and eviction',()=>{
   const show=createScrollback(),tab={serial:5,lines:['one','two','界'.repeat(30),'four','five'],scroll:0}
   assert.deepEqual(show(tab,40,2),['four','five'])
@@ -140,4 +140,88 @@ test('scrollback keeps a logical position through new lines, reflow and eviction
   assert.deepEqual(show(tab,60,2),['four','five'])
   tab.scroll=0
   assert.deepEqual(show(tab,60,2),['five','six'])
+})
+
+test('next unread favors private messages and exact RFC1459 mentions; closed networks stay closed',()=>{
+  const chat=new Chat(),a={user:'[Sam]'},b={user:'bob'}
+  a.status=chat.tab(a,'first')
+  b.status=chat.tab(b,'second')
+  chat.receive(a,':srv 332')
+  chat.receive(a,':srv TOPIC')
+  chat.receive(a,':srv KICK #missing')
+  assert.equal(chat.tabs.length,3)
+  chat.receive(a,':jo!j@h PRIVMSG #bbs :[sam]my')
+  chat.receive(b,':jo!j@h PRIVMSG #bbs :ask BOB-2')
+  chat.receive(a,':jo!j@h PRIVMSG #news :hey, {saM}!')
+  chat.receive(b,':jo!j@h PRIVMSG bob :hello')
+  chat.submit('/next')
+  assert.equal(chat.active.name,'#news')
+  assert.equal(chat.active.mentions,0)
+  chat.nextUnread()
+  assert.equal(chat.active.name,'jo')
+  assert.equal(chat.active.server,b)
+  chat.nextUnread()
+  assert.equal(chat.active.server,a)
+  assert.equal(chat.active.name,'#bbs')
+  chat.drop(b.status)
+  chat.receive(b,':jo!j@h PRIVMSG bob :too late')
+  assert.equal(chat.tabs.some(t=>t.server===b),false)
+  assert.throws(()=>chat.nextUnread(),/No unread/)
+})
+
+test('find follows a source offset through wrapping, encoding, traffic and eviction',()=>{
+  const tab={serial:3,lines:['界'.repeat(18)+'[TaF]','other','[taf] latest'],scroll:1}
+  const search=new MessageSearch(tab),show=createScrollback()
+  search.query='[taf]'
+  assert.equal(search.current().id,'2')
+  const focus=search.current(1)
+  assert.equal(focus.offset,18)
+  assert.equal(show(tab,38,1,'utf8',focus)[0],'界'.repeat(18)+'[T')
+  assert.equal(show(tab,38,1,'cp437',focus)[0],'?'.repeat(18)+'[TaF]')
+  assert.equal(tab.scroll,1)
+  tab.serial++
+  tab.lines.push('[taf] newest')
+  assert.equal(search.current().id,'0')
+  tab.serial++
+  tab.lines.shift()
+  tab.lines.push('unrelated')
+  assert.equal(search.current().id,'3')
+  search.query='.*'
+  assert.equal(search.current(),undefined)
+})
+
+for(const mouse of [false,true])test('private Find preserves draft and F6 jumps to PM ('+(mouse?'SGR':'CP437')+')',{timeout:15000},async t=>{
+  const f=await fixture(t)
+  const wire=new MemoryTransport({caps:mouse?makeCaps('modern',{mouse:'sgr'}):makeCaps('ansi'),capacity:1024})
+  const session=new TerminalSession(wire)
+  const run=runApp(session,irc)
+  const type=text=>wire.send(Buffer.from(text))
+  const see=str=>until(()=>session.screen.ch.join('').includes(str))
+  try{
+    type(f.command+'\r')
+    await see('welcome')
+    type('/join #bbs\r')
+    await see('alice')
+    f.sock.write(':alice!a@h PRIVMSG #bbs :test older\r\n:alice!a@h PRIVMSG #bbs :TeSt later\r\n')
+    await see('TeSt later')
+    type('draft')
+    await see('> draft')
+    type(mouse?'\x1b[<0;63;25M':'\x1b[18~')
+    await see('Find:')
+    type('test')
+    await see('Match 1/2')
+    type('\r')
+    await see('Match 2/2')
+    f.sock.write(':alice!a@h PRIVMSG sam :wake up\r\n')
+    await see('!1')
+    type(mouse?'\x1b[<0;62;25M':'\x1b')
+    await see('> draft')
+    type('\x1b[17~')
+    await see('wake up')
+    type('\x1b[Z\r')
+    await until(()=>f.lines.includes('PRIVMSG #bbs :draft'))
+    assert.deepEqual(f.lines.filter(x=>x.startsWith('PRIVMSG')),['PRIVMSG #bbs :draft'])
+    type('/quit\r')
+    await run
+  }finally{session.close();await run.catch(()=>{})}
 })
