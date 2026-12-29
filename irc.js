@@ -13,19 +13,19 @@ export async function irc(ui){
     while(true){
       const {cols:w,rows:h,screen:b}=ui
       const t=chat.active,s=t.server,tabs=chat.tabs,i=tabs.indexOf(t)
-      const buttons=search?findActions:w<80?compact:actions
+      const buttons=search?findActions:w<60?['F1','F2','F3','F4','F5','F6','F7','F10']:w<80?compact:actions
       const step=Math.floor(w/buttons.length)
-      const height=Math.max(1,h-5),left=20,right=channel(t.name)&&w>=78?16:0
+      const height=Math.max(1,h-5),left=w<60?12:20,right=channel(t.name)&&w>=78?16:0
       const start=Math.max(0,i-height+1),width=Math.max(1,w-left-right-2)
       const names=[...t.members.values()].sort()
       if(previous!==t)rosterTop=0
       previous=t
       rosterTop=Math.max(0,Math.min(rosterTop,names.length-height))
       const put=(x,y,value,len,fg=7,bg=0)=>b.put(x,y,safe(value).slice(0,len).padEnd(len),{fg,bg})
-      const small=w<60||h<12
+      const small=w<40||h<10
       b.clear()
       b.hideCursor()
-      if(small)put(0,0,'Resize to 60x12 or F10 to quit',w)
+      if(small)put(0,0,'F10 quit / 40x10',w)
       else{
         const id=s?tabs.filter(x=>x.server===s)[0].name:''
         const state=s?.ready?(s.socket.encrypted?'TLS':'PLAIN'):s?.socket?.destroyed?'OFFLINE':'CONNECTING'
