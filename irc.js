@@ -1,3 +1,4 @@
+import {styleBars} from './chrome.js'
 import {createScrollback,MessageSearch} from './scrollback.js'
 import {Chat,channel} from './client.js'
 
@@ -62,6 +63,7 @@ export async function irc(ui){
       }
       const next=[w,h,i,start,rosterTop,!!search,...tabs.map(x=>x.name),...names].join('\0')
       if(layout!==next){layout=next;revision++}
+      styleBars(ui, [0,1,h-1])
       if(p)p.flush(revision);else ui.flush()
       const refresh=Math.max(125,Math.ceil(1000/Math.max(1,ui.capabilities?.maxFPS ?? 8)))
       const e=p?await p.read(refresh):{key:await ui.key(refresh)}
